@@ -3,6 +3,7 @@
  *
  * Simülatörde canlı veriye dokunmadan SDK'yı denemek için:
  *   GET  /widget/index.js           yereldeki widget build'i (`widget/dist/index.js`);
+ *   GET  /widget/<ad>.<hash>.js     yanındaki ayrı dosyalar (sohbet arayüzü, altyapı);
  *                                   yoksa canlı widget (salt okunur, bu repo tek başına da çalışsın)
  *   GET  /api/widget/:pid/config    canlı API'den SALT OKUNUR (mağazanın origin'iyle)
  *   GET  /api/widget/:pid/product   katalog — `DotAssistExample/yatas-products.json`
@@ -158,6 +159,25 @@ const server = http.createServer(async (req, res) => {
     const out = commands;
     commands = [];
     return send(res, 200, out);
+  }
+
+  /**
+   * AYRI DOSYALAR (2026-12-02) — sohbet arayüzü (`assistant-ui.<hash>.js`) ve
+   * altyapı gövdeleri (`platform-<ad>.<hash>.js`) `index.js`in yanında; widget
+   * onları kendi yüklendiği klasörden istiyor. Yerel build'de yoksa canlıdan.
+   */
+  const chunk = p.match(/^\/widget\/((?:[a-z]+-ui|platform-[a-z]+)\.[0-9a-f]{8}\.js)$/);
+  if (chunk) {
+    const local = path.join(path.dirname(WIDGET), chunk[1]);
+    if (fs.existsSync(local)) return send(res, 200, fs.readFileSync(local, 'utf8'), 'text/javascript; charset=utf-8');
+    try {
+      const r = await fetch(LIVE_API + '/widget/' + chunk[1]);
+      if (r.ok) return send(res, 200, await r.text(), 'text/javascript; charset=utf-8');
+    } catch (e) {
+      /* aşağıda 404 */
+    }
+    console.log(`${t()}  widget   ✗ ${chunk[1]} yok (yerel build ve canlı)`);
+    return send(res, 404, '/* yok */', 'text/javascript');
   }
 
   if (p === '/widget/index.js') {
