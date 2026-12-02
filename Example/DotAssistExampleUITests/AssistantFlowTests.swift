@@ -28,7 +28,31 @@ final class AssistantFlowTests: XCTestCase {
         return element
     }
 
-    private var launcher: XCUIElement { web("Yataş'a sor") }
+    /**
+     * Launcher'ın etiketi panelden geliyor (`strings.launcherLabel`; "Yataş'a sor" →
+     * "Yataş Uyku Asistanı" olunca testler kırıldı, 2026-12-02). Panel kapalıyken
+     * WebView'da "Yataş" geçen tek öğe launcher.
+     */
+    private var launcher: XCUIElement { web("Yataş") }
+
+    /**
+     * Launcher'a PARMAK GİBİ dokun — öğe üzerinden değil, ekran koordinatından.
+     *
+     * `launcher.tap()` dokunmadan önce öğeye erişilebilirlik odağı veriyor;
+     * odakta launcher'ın tooltip'i açılıyor ve WebKit, dokunuş sırasında içerik
+     * değiştiği için ilk dokunuşu "hover" sayıp `click`i yutuyor — panel
+     * açılmıyordu (eski widget'ta da; 2026-12-02). Gerçek kullanıcıda odak önce
+     * gelmiyor; bu dokunuş onu taklit ediyor.
+     */
+    private func tapLauncher() {
+        fingerTap(wait(launcher, "launcher"))
+    }
+
+    /** WebView içindeki öğeye parmak gibi dokun (bkz. `tapLauncher`: öğe dokunuşu önce odak veriyor). */
+    private func fingerTap(_ element: XCUIElement) {
+        let f = element.frame
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
+    }
 
     /// Hazır olunca web launcher'ı görünür; panel kapalıyken klavye/odak uygulamada.
     func testLauncherAndKeyWindow() {
@@ -43,7 +67,7 @@ final class AssistantFlowTests: XCTestCase {
     func testContextCardAddToCart() {
         wait(launcher, "launcher", timeout: 20)
         app.buttons["Frio Full Kenar Sıvı Geçirmez Alez, 1.199,90 TL"].tap()
-        launcher.tap()
+        tapLauncher()
         wait(web("1.299,90 TL"), "bağlam kartı (katalogdan fiyat)")
         web("Sepete ekle").tap()
         // Varyantlı ürün: seçici açılıyor, boyut seçilmeden "Sepete Ekle" pasif.
@@ -60,7 +84,7 @@ final class AssistantFlowTests: XCTestCase {
     /// cevaptaki ürün → `onProductPress` (panel kapanır, uygulamanın ürün ekranı).
     func testAskLinkAndProductPress() {
         wait(launcher, "launcher", timeout: 20)
-        launcher.tap()
+        tapLauncher()
         let field = wait(app.webViews.textViews["Mesajınızı yazın…"], "mesaj kutusu")
         field.tap()
         wait(app.keyboards.firstMatch, "klavye (asistan penceresi anahtar olabilmeli)", timeout: 5)
@@ -68,13 +92,17 @@ final class AssistantFlowTests: XCTestCase {
         app.webViews.buttons["Gönder"].tap()
         wait(web("mock sunucudan"), "cevap", timeout: 30) // ilk soru: soğuk WebView + oturum açılışı
 
-        app.webViews.links["ürün sayfası"].tap()
+        // Ürün OLMAYAN bağlantı → `onOpenUrl`. (Ürün bağlantısı dokunmatikte ürün
+        // alt sayfasını açıyor, uygulamada `onProductPress` — bu kanca değil.)
+        fingerTap(wait(app.webViews.links["iade koşulları"], "cevaptaki bağlantı"))
         let alert = wait(app.alerts["Bağlantı"], "onOpenUrl uyarısı")
         XCTAssertTrue(alert.isHittable, "uyarı panelin altında kaldı")
         alert.buttons["Kapat"].tap()
 
-        web("sonuç görüntüleniyor").tap()
-        wait(web("Standart Alez"), "sonuç paneli").tap()
+        fingerTap(web("sonuç görüntüleniyor"))
+        fingerTap(wait(web("Standart Alez"), "sonuç paneli"))
+        // Dokunmatikte kart önce ürün alt sayfasını açıyor (sor / benzerleri / ürüne git).
+        fingerTap(wait(web("Ürüne git"), "ürün alt sayfası"))
         wait(app.buttons["Tükendi"], "uygulamanın ürün ekranı (onProductPress)")
         XCTAssertTrue(app.buttons["Tükendi"].isHittable, "panel kapanmadı")
     }

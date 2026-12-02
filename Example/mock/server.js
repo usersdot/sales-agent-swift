@@ -229,7 +229,7 @@ const server = http.createServer(async (req, res) => {
   if (action === 'ask') {
     console.log(`${t()}  ask      "${body.question}"`);
     return send(res, 200, {
-      answer: `"${body.question}" için Yataş Bedding'den önerilerim aşağıda. (Bu cevap mock sunucudan geliyor.) Ayrıntılar için [ürün sayfası](${CATALOG[0].url}).`,
+      answer: `"${body.question}" için Yataş Bedding'den önerilerim aşağıda. (Bu cevap mock sunucudan geliyor.) Ayrıntılar için [ürün sayfası](${CATALOG[0].url}). Teslimat ve iade için [iade koşulları](${s.site}/tr/iade-kosullari).`,
       messageId: 'mock-' + Date.now(),
       conversationId: body.conversationId || 'mock-conv-1',
       products: CATALOG.map(card),
